@@ -92,6 +92,7 @@ try {
     $setProperty = $manifest.patchSets.PSObject.Properties[$matchedVersion]
     if (-not $setProperty) { throw '套件缺少這個遊戲版本的修補資料。' }
     $manifest.patches = @($setProperty.Value)
+    $mixedOriginals = @{}
     $previousStateBytes = $null
     if (Test-Path -LiteralPath $statePath) {
         $previousStateBytes = [IO.File]::ReadAllBytes($statePath)
@@ -110,9 +111,18 @@ try {
         # 任何一個腳本仍是未知內容或只更新一半，都拒絕覆蓋。
         foreach ($patch in $manifest.patches) {
             $target = Safe-Path $www $patch.path
-            if (-not (Test-Path -LiteralPath $target) -or (Hash-Bytes ($Utf8.GetBytes((Normalize (Read-Text $target))))) -ne $patch.beforeSha256) {
-                throw '既有Mod已被部分修改或更新，未覆寫。請使用完整一般版副本安裝。'
-            }
+            if (-not (Test-Path -LiteralPath $target)) { throw ('缺少程式檔：'+$patch.path) }
+            $rawBytes = [IO.File]::ReadAllBytes($target)
+            $normalizedHash = Hash-Bytes ($Utf8.GetBytes((Normalize (Read-Text $target))))
+            if ($normalizedHash -eq $patch.beforeSha256) { continue }
+            $oldEntry = @($state.files | Where-Object { $_.path -eq $patch.path })
+            if ($oldEntry.Count -ne 1 -or -not $oldEntry[0].existed -or (Hash-Bytes $rawBytes) -ne $oldEntry[0].installedSha256) { throw ('既有檔案無法核對：'+$patch.path) }
+            $oldBackup = Safe-Path $www $state.backup
+            $originalPath = Safe-Path $oldBackup ('files/'+$patch.path)
+            if (-not (Test-Path -LiteralPath $originalPath)) { throw ('缺少舊版備份：'+$patch.path) }
+            $original = [IO.File]::ReadAllBytes($originalPath)
+            if ((Hash-Bytes $original) -ne $oldEntry[0].originalSha256 -or (Hash-Bytes ($Utf8.GetBytes((Normalize (Read-Text $originalPath))))) -ne $patch.beforeSha256) { throw ('舊版備份與新版原檔不同：'+$patch.path) }
+            $mixedOriginals[$patch.path] = $original
         }
         Write-Output '偵測到遊戲更新已恢復原版腳本，將重新檢查並以更新後檔案建立備份。'
     }
@@ -138,7 +148,7 @@ try {
             if ((Hash-Bytes ($Utf8.GetBytes($text))) -ne $patch.afterSha256) { throw ('修補結果校驗失敗：'+$patch.path) }
         }
         if ($raw.Contains("`r`n")) { $text = $text.Replace("`n","`r`n") }
-        $writes.Add(@{path=$patch.path;target=$target;before=$bytes;after=$Utf8.GetBytes($text);existed=$true})
+        $writes.Add(@{path=$patch.path;target=$target;before=$bytes;backupBefore=$(if ($mixedOriginals.ContainsKey($patch.path)) {$mixedOriginals[$patch.path]} else {$bytes});after=$Utf8.GetBytes($text);existed=$true})
     }
     foreach ($module in $manifest.modules) {
         $source = Safe-Path $Bundle ('plugins/'+$module.name+'.js')
@@ -169,7 +179,7 @@ try {
     $index = $plugins.Count
     for ($i=0;$i -lt $plugins.Count;$i++) { if ($plugins[$i].name -eq 'Shiroin_OffscreenSpriteCull') { $index=$i;break } }
     foreach ($module in $manifest.modules) {
-        $plugins.Insert($index,@{name=$module.name;status=$true;description='RJ QoL Mod 1.0.13';parameters=@{}})
+        $plugins.Insert($index,@{name=$module.name;status=$true;description='RJ QoL Mod 1.0.14';parameters=@{}})
         $index++
     }
     $lines = @($plugins | ForEach-Object { $Json.Serialize($_) })
@@ -182,8 +192,9 @@ try {
     if ($previousStateBytes) { Write-Bytes (Join-Path $backup 'previous-installation.json') $previousStateBytes }
     $records = New-Object Collections.Generic.List[object]
     foreach ($entry in $writes) {
-        if ($entry.existed) { Write-Bytes (Safe-Path $backup ('files/'+$entry.path)) $entry.before }
-        $records.Add(@{path=$entry.path;existed=$entry.existed;originalSha256=$(if($entry.existed){Hash-Bytes $entry.before}else{$null});installedSha256=(Hash-Bytes $entry.after)})
+        $restoreBytes = if ($entry.ContainsKey('backupBefore')) { $entry.backupBefore } else { $entry.before }
+        if ($entry.existed) { Write-Bytes (Safe-Path $backup ('files/'+$entry.path)) $restoreBytes }
+        $records.Add(@{path=$entry.path;existed=$entry.existed;originalSha256=$(if($entry.existed){Hash-Bytes $restoreBytes}else{$null});installedSha256=(Hash-Bytes $entry.after)})
     }
     $state = @{id='RJ01175290-QoL-Mod';schema=1;version=$manifest.version;gameVersion=$matchedVersion;backup=$relativeBackup;files=@($records.ToArray())}
     Write-Bytes (Join-Path $backup 'installation.json') ($Utf8.GetBytes((ConvertTo-Json -InputObject $state -Depth 10)))

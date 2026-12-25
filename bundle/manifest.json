@@ -1,6 +1,6 @@
 {
   "name": "RJ01175290 QoL Mod",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "gameVersion": "1.5.8+rev.1",
   "patches": [
     {
@@ -164,10 +164,11 @@
     },
     {
       "name": "LocalBossCampfires",
-      "sha256": "997f68e887b1407abe116c07dafbe1f55413505124a3ad961456b246ca5ed230",
+      "sha256": "24419ee1f80e97b55a999d172c661b369e45c006a898b7444536b148729f0f0c",
       "acceptedPreviousSha256": [
         "92e575763ec5274e4464cf49a708ed7bf8a5e8762c961fe19d26589b77a21c42",
-        "04b112b84be9b58799146387dc6523788bd4abfb13983f3b19aea4a54b3ce017"
+        "04b112b84be9b58799146387dc6523788bd4abfb13983f3b19aea4a54b3ce017",
+        "997f68e887b1407abe116c07dafbe1f55413505124a3ad961456b246ca5ed230"
       ]
     },
     {
@@ -184,6 +185,10 @@
     {
       "name": "LocalAkiLocator",
       "sha256": "1ae95253d6aceb0610352df138079c416b8fce06494717a32734addb6bddb0f5"
+    },
+    {
+      "name": "LocalQolAssist",
+      "sha256": "ea3184ef9d0d7abcb8606342e7ccc007307b3ea1bcf66387ab444bd6ee31afe0"
     }
   ],
   "gameVersions": [

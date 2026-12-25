@@ -7,16 +7,16 @@
 
     const sites = {
         48: [
-            { x: 8, y: 58, tx: 9, ty: 58, d: 4, name: "米斯特汀・石碑旁" },
-            { x: 34, y: 35, tx: 35, ty: 35, d: 4, name: "八腕的支配者・岸邊" },
+            { x: 8, y: 58, tx: 9, ty: 58, d: 4, respawnBossId: 46, name: "米斯特汀・石碑旁" },
+            { x: 34, y: 35, tx: 35, ty: 35, d: 4, respawnBossId: 40, name: "八腕的支配者・岸邊" },
             { x: 22, y: 19, tx: 23, ty: 19, d: 4, bossId: 41, name: "茶會速遞・湖區道路" }
         ],
         50: [
-            { x: 8, y: 6, tx: 9, ty: 6, d: 4, name: "狂亂的紅獸・墓穴入口" }
+            { x: 8, y: 6, tx: 9, ty: 6, d: 4, respawnBossId: 80, name: "狂亂的紅獸・墓穴入口" }
         ],
-        62: [{ x: 3, y: 3, tx: 4, ty: 3, d: 4, name: "箱庭的白兔・森林入口" }],
-        72: [{ x: 22, y: 15, tx: 22, ty: 16, d: 2, name: "紅蓮之焰瑟拉・熔岩決戰場" }],
-        73: [{ x: 10, y: 55, tx: 11, ty: 55, d: 4, bossId: 126, native: true, name: "被激活的守衛石像・營火" }]
+        62: [{ x: 3, y: 3, tx: 4, ty: 3, d: 4, respawnBossId: 59, name: "箱庭的白兔・森林入口" }],
+        72: [{ x: 22, y: 15, tx: 22, ty: 16, d: 2, respawnBossId: 124, name: "紅蓮之焰瑟拉・熔岩決戰場" }],
+        73: [{ x: 10, y: 55, tx: 11, ty: 55, d: 4, bossId: 126, respawnBossId: 126, native: true, name: "被激活的守衛石像・營火" }]
     };
     function isUnlocked({ bossId }) {
         return !bossId || $gameSelfVariables.value([1, bossId, "KillCount"]) > 0;
@@ -52,11 +52,16 @@
     const labels = new Map();
     const initialWarps = new Map();
     for (const [mapId, fires] of Object.entries(sites)) {
-        for (const { x, y, tx, ty, d, name, bossId } of fires) {
+        for (const { x, y, tx, ty, d, name, bossId, respawnBossId } of fires) {
             const key = `${mapId}:${x},${y}`;
-            labels.set(key, { name, bossId });
+            labels.set(key, { name, bossId, respawnBossId });
             initialWarps.set(key, { mapId: Number(mapId), tx, ty, d, bossId });
         }
+    }
+    function formatCampfireLabel(label) {
+        if (!label.respawnBossId || typeof QJ?.MPMZ?.tl?.getBossRespawnDay !== "function") return label.name;
+        const remaining = QJ.MPMZ.tl.getBossRespawnDay(label.respawnBossId) - $gameSystem.day();
+        return remaining > 0 ? `${label.name} [${remaining}天後復活]` : `${label.name} [可挑戰]`;
     }
 
     const onMapLoaded = Scene_Map.prototype.onMapLoaded;
@@ -108,7 +113,7 @@
         }
         return destinations.apply(this, arguments).map(entry => {
             const label = labels.get(entry.key);
-            return label && isUnlocked(label) ? { ...entry, name: label.name } : entry;
+            return label && isUnlocked(label) ? { ...entry, name: formatCampfireLabel(label) } : entry;
         });
     };
 
@@ -139,4 +144,35 @@
         recoverLavaFire(this.data.bonfireEventId);
         return bonfireTick.apply(this, arguments);
     };
+
+    // 原版 1.5.8 尚未在 keyBossData 幫 124 號「紅蓮之焰瑟拉」填 summonMapId，
+    // 僅在刷新提示文字時補上她的重生倒數／可挑戰狀態，不更動原版 keyBossData。
+    const checkBossStatus = QJ.MPMZ.tl.checkBossUnitSpawnStatus;
+    if (typeof checkBossStatus === "function") {
+        QJ.MPMZ.tl.checkBossUnitSpawnStatus = function(extra = {}) {
+            const result = checkBossStatus.apply(this, arguments);
+            if (!extra?.refresh || typeof result !== "string") return result;
+            const lavaBoss = QJ.MPMZ.tl.keyBossData?.find(boss => boss.eventId === 124);
+            if (lavaBoss?.summonMapId) return result;
+            const currentDay = $gameSystem.day();
+            const respawnDay = QJ.MPMZ.tl.getBossRespawnDay?.(124) ?? 0;
+            const defeated = $gameSelfVariables.value([1, 124, "KillCount"]) > 0 || respawnDay > currentDay;
+            if (!defeated) return result;
+            const textTable = window.mapCommonEventDialogue?.UnitINexus;
+            if (!textTable) return result;
+            const getText = key => {
+                const text = textTable[key];
+                return Array.isArray(text) ? text.join("\n") : (text ?? "");
+            };
+            const bossName = window.prototypeEventTemplate?.["124"]?.bossName || "紅蓮之焔瑟拉";
+            const remainingDays = respawnDay - currentDay;
+            const textKey = remainingDays > 0 ? "bossRespawnCountdown" : "bossChallengeAvailable";
+            const lavaLine = getText(textKey)
+                .replace("%1", bossName)
+                .replace("%2", remainingDays);
+            if (!lavaLine) return result;
+            const emptyText = getText("noBossDetected");
+            return result === emptyText || !result ? lavaLine : `${result}\n${lavaLine}`;
+        };
+    }
 })();

@@ -1,6 +1,6 @@
 {
   "name": "RJ01175290 QoL Mod",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "gameVersion": "1.5.8+rev.2",
   "patches": [
     {
@@ -164,11 +164,12 @@
     },
     {
       "name": "LocalBossCampfires",
-      "sha256": "24419ee1f80e97b55a999d172c661b369e45c006a898b7444536b148729f0f0c",
+      "sha256": "ae721539f3c5d6bc3cada1b8d7470e04d51229c730080218e7b722119eca4de9",
       "acceptedPreviousSha256": [
         "92e575763ec5274e4464cf49a708ed7bf8a5e8762c961fe19d26589b77a21c42",
         "04b112b84be9b58799146387dc6523788bd4abfb13983f3b19aea4a54b3ce017",
-        "997f68e887b1407abe116c07dafbe1f55413505124a3ad961456b246ca5ed230"
+        "997f68e887b1407abe116c07dafbe1f55413505124a3ad961456b246ca5ed230",
+        "24419ee1f80e97b55a999d172c661b369e45c006a898b7444536b148729f0f0c"
       ]
     },
     {

@@ -21,12 +21,25 @@
     function isUnlocked({ bossId }) {
         return !bossId || $gameSelfVariables.value([1, bossId, "KillCount"]) > 0;
     }
+    function clearDefeatedDragonBossTag() {
+        if ($gameMap.mapId() !== 72) return;
+        for (const event of $gameMap._events) {
+            if (!event || event._erased || event._sourceeventId !== 124) continue;
+            const defeated = !!event._dragonDeathFinished ||
+                (event._dragonPhaseTwo && $gameSelfSwitches.value([72, event._eventId, "D"]));
+            if (defeated && event.drill_COET_hasTag?.("BOSS")) {
+                event.drill_COET_removeTag?.("BOSS");
+            }
+        }
+    }
     function recoverLavaFire(eid) {
+        clearDefeatedDragonBossTag();
         const fire = $gameMap.event(eid);
         if ($gameMap.mapId() !== 72 || !fire || fire._erased || fire._sourceeventId !== 7 ||
             fire.x !== 22 || fire.y !== 15 || QJ.MPMZ.tl.ex_bonfireIsLit(eid)) return;
         const dragonActive = $gameMap._events.some(event => event && !event._erased &&
-            event._sourceeventId === 124 && !event._dragonDeathFinished);
+            event._sourceeventId === 124 && !event._dragonDeathFinished &&
+            !(event._dragonPhaseTwo && $gameSelfSwitches.value([72, event._eventId, "D"])));
         if (!dragonActive) QJ.MPMZ.tl.ex_bonfireSetLit(eid, true);
     }
     function removeRetiredCampfires() {
